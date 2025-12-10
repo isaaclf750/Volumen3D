@@ -1,72 +1,71 @@
 // src/main/resources/static/js/app.js
-// Versión adaptada: cilindro, elipsoide, cono elíptico, paraboloide elíptico, torus
-// Mantiene live-update 3D y cálculo de volumen + pasos
+// Versión completa y corregida
 
-// ---------- definiciones de fórmulas (actualizadas) ----------
+// ---------- definiciones de fórmulas ----------
 const formulas = {
+    cubo: {
+        title: 'Cubo',
+        fields: [{id:'a', label:'Arista (a) [m]'}],
+        compute: ({a}) => {
+            const V = Math.pow(a, 3);
+            const steps = `V = a³ = ${a}³ = ${V.toFixed(6)} m³`;
+            return {V, steps};
+        }
+    },
     cilindro: {
         title: 'Cilindro',
         fields: [{id:'r', label:'Radio (r) [m]'}, {id:'h', label:'Altura (h) [m]'}],
         compute: ({r,h}) => {
             const V = Math.PI * Math.pow(r,2) * h;
-            const steps = `V = π·r²·h = π·${r}²·${h} = ${V} m³`;
+            const steps = `V = π·r²·h = π·${r}²·${h} = ${V.toFixed(6)} m³`;
             return {V, steps};
         }
     },
-    elipsoide: {
-        title: 'Elipsoide',
-        fields: [{id:'a', label:'Semieje a [m]'}, {id:'b', label:'Semieje b [m]'}, {id:'c', label:'Semieje c [m]'}],
-        compute: ({a,b,c}) => {
-            const V = (4/3) * Math.PI * a * b * c;
-            const steps = `V = (4/3)·π·a·b·c = (4/3)π·${a}·${b}·${c} = ${V} m³`;
+    esfera: {
+        title: 'Esfera',
+        fields: [{id:'r', label:'Radio (r) [m]'}],
+        compute: ({r}) => {
+            const V = (4/3) * Math.PI * Math.pow(r,3);
+            const steps = `V = (4/3)·π·r³ = (4/3)π·${r}³ = ${V.toFixed(6)} m³`;
             return {V, steps};
         }
     },
-    cono_eliptico: {
-        title: 'Cono Elíptico',
-        fields: [{id:'a', label:'Semieje base a [m]'}, {id:'b', label:'Semieje base b [m]'}, {id:'h', label:'Altura h [m]'}],
+    cono: {
+        title: 'Cono',
+        fields: [{id:'r', label:'Radio base (r) [m]'}, {id:'h', label:'Altura (h) [m]'}],
+        compute: ({r,h}) => {
+            const V = (1/3) * Math.PI * Math.pow(r,2) * h;
+            const steps = `V = (1/3)·π·r²·h = (1/3)π·${r}²·${h} = ${V.toFixed(6)} m³`;
+            return {V, steps};
+        }
+    },
+    prisma: {
+        title: 'Prisma rectangular',
+        fields: [
+            {id:'a', label:'Largo (a) [m]'},
+            {id:'b', label:'Ancho (b) [m]'},
+            {id:'h', label:'Altura (h) [m]'}
+        ],
         compute: ({a,b,h}) => {
-            // volumen de cono con base elíptica: (1/3) * π * a * b * h
-            const V = (1/3) * Math.PI * a * b * h;
-            const steps = `V = (1/3)·π·a·b·h = (1/3)π·${a}·${b}·${h} = ${V} m³`;
-            return {V, steps};
-        }
-    },
-    paraboloide: {
-        title: 'Paraboloide Elíptico (sólido)',
-        fields: [{id:'a', label:'Semieje en x (a) [m]'}, {id:'b', label:'Semieje en y (b) [m]'}, {id:'h', label:'Altura h [m]'}],
-        compute: ({a,b,h}) => {
-            // Para un paraboloide elíptico sólido con altura h y base elipse semiejes a,b:
-            // V = (1/2) * π * a * b * h
-            const V = 0.5 * Math.PI * a * b * h;
-            const steps = `V = (1/2)·π·a·b·h = 0.5π·${a}·${b}·${h} = ${V} m³`;
-            return {V, steps};
-        }
-    },
-    torus: {
-        title: 'Torus (donut)',
-        fields: [{id:'R', label:'Radio mayor R [m]'}, {id:'r', label:'Radio menor r [m]'}],
-        compute: ({R,r}) => {
-            // V = 2 * π^2 * R * r^2
-            const V = 2 * Math.pow(Math.PI,2) * R * Math.pow(r,2);
-            const steps = `V = 2·π²·R·r² = 2π²·${R}·${r}² = ${V} m³`;
+            const V = a * b * h;
+            const steps = `V = a·b·h = ${a}·${b}·${h} = ${V.toFixed(6)} m³`;
             return {V, steps};
         }
     }
 };
 
-// defaults para vista 3D cuando inputs estén vacíos
+// defaults para vista 3D (valores pequeños para visualización)
 const DEFAULT_SIZES = {
-    cilindro: {r:0.6,h:1.5},
-    elipsoide: {a:0.9,b:0.6,c:0.5},
-    cono_eliptico: {a:0.8,b:0.5,h:1.3},
-    paraboloide: {a:0.9,b:0.6,h:1.2},
-    torus: {R:1.0,r:0.35}
+    cubo: {a:1.0},
+    cilindro: {r:0.6, h:1.5},
+    esfera: {r:0.8},
+    cono: {r:0.6, h:1.5},
+    prisma: {a:1.0, b:0.8, h:1.2}
 };
 
-const HISTORY_KEY = 'volumen_historial_v1';
+const HISTORY_KEY = 'volumen_historial_v3';
 const round = (n, places=6) => {
-    if (!isFinite(n)) return n;
+    if (!isFinite(n) || isNaN(n)) return 0;
     const f = Math.pow(10, places);
     return Math.round((n + Number.EPSILON) * f) / f;
 };
@@ -75,47 +74,82 @@ const round = (n, places=6) => {
 const container = document.getElementById('shape-form');
 const titleEl = document.getElementById('shape-title');
 const resultBox = document.getElementById('result');
-const cards = document.querySelectorAll('.card');
+const cards = document.querySelectorAll('.menu-3d .card'); // Cambiado a un selector más específico
 const historyListEl = document.getElementById('history-list');
 const clearHistoryBtn = document.getElementById('clear-history');
 const calcMassCheckbox = document.getElementById('calc-mass');
 const viewerEl = document.getElementById('viewer');
 
+// Variables Three.js
+let scene, camera, renderer, mesh, is3DInitialized = false;
+
 // ---------- historial ----------
-function loadHistory(){ try { return JSON.parse(localStorage.getItem(HISTORY_KEY)) || []; } catch(e){ return []; } }
-function saveHistory(arr){ localStorage.setItem(HISTORY_KEY, JSON.stringify(arr)); }
+function loadHistory(){
+    try {
+        const hist = localStorage.getItem(HISTORY_KEY);
+        return hist ? JSON.parse(hist) : [];
+    } catch(e){
+        console.error('Error cargando historial:', e);
+        return [];
+    }
+}
+
+function saveHistory(arr){
+    try {
+        localStorage.setItem(HISTORY_KEY, JSON.stringify(arr));
+    } catch(e) {
+        console.error('Error guardando historial:', e);
+    }
+}
+
 function renderHistory(){
     const hist = loadHistory();
     historyListEl.innerHTML = '';
     if (!hist.length) {
-        historyListEl.innerHTML = '<li style="color:var(--muted)">Sin cálculos aún.</li>';
+        historyListEl.innerHTML = '<li style="color:#888;">Sin cálculos aún.</li>';
         return;
     }
     hist.slice().reverse().forEach(h => {
         const li = document.createElement('li');
         const date = new Date(h.t).toLocaleString();
-        li.textContent = `${h.shape} — V=${h.V} m³ — ${date}`;
+        li.textContent = `${h.shape} — V=${round(h.V)} m³ — ${date}`;
         historyListEl.appendChild(li);
     });
 }
-clearHistoryBtn && clearHistoryBtn.addEventListener('click', () => {
-    localStorage.removeItem(HISTORY_KEY);
-    renderHistory();
-});
+
+if (clearHistoryBtn) {
+    clearHistoryBtn.addEventListener('click', () => {
+        localStorage.removeItem(HISTORY_KEY);
+        renderHistory();
+    });
+}
 
 // ---------- construir formulario dinámico ----------
 function showForm(shapeKey){
+    console.log('showForm llamado con:', shapeKey);
     const def = formulas[shapeKey];
-    if (!def) return;
-    // marcar tarjeta activa
-    cards.forEach(c => c.classList.toggle('active', c.dataset.shape === shapeKey));
+    if (!def) {
+        console.error('Forma no definida:', shapeKey);
+        return;
+    }
+
+    // Actualizar tarjetas activas
+    cards.forEach(c => {
+        c.classList.remove('active');
+        if (c.dataset.shape === shapeKey) {
+            c.classList.add('active');
+        }
+    });
+
     titleEl.textContent = def.title;
     resultBox.innerHTML = '';
 
+    // Crear formulario
     const form = document.createElement('form');
     form.id = 'calcForm';
     form.className = 'shape-form-inner';
 
+    // Campos dinámicos
     def.fields.forEach(f => {
         const div = document.createElement('div');
         div.className = 'row';
@@ -129,196 +163,263 @@ function showForm(shapeKey){
         input.id = f.id;
         input.name = f.id;
         input.required = true;
-        input.min = 0;
+        input.min = 0.001;
         input.step = 'any';
-        input.value = '';
+        input.value = DEFAULT_SIZES[shapeKey][f.id] || '';
+        input.placeholder = 'Ingrese valor...';
         wrap.appendChild(label);
         wrap.appendChild(input);
         div.appendChild(wrap);
         form.appendChild(div);
     });
 
-    // densidad
+    // Densidad
     const densDiv = document.createElement('div');
     densDiv.className = 'row';
     densDiv.innerHTML = `
-    <div class="input" style="flex:1">
-      <label for="density">Densidad (kg/m³) — opcional</label>
-      <input type="number" id="density" name="density" placeholder="Ej: 7850 para acero" step="any" />
-    </div>
-  `;
+        <div class="input" style="flex:1">
+            <label for="density">Densidad (kg/m³) — opcional</label>
+            <input type="number" id="density" name="density" 
+                   placeholder="Ej: 7850 para acero" step="any" min="0" />
+        </div>
+    `;
     form.appendChild(densDiv);
 
+    // Botón calcular
     const btn = document.createElement('button');
     btn.type = 'submit';
     btn.className = 'btn';
     btn.textContent = 'Calcular Volumen';
     form.appendChild(btn);
 
-    // función para leer parámetros (numéricos) o usar defaults
-    function readParamsOrDefaults(){
+    // Función para leer parámetros
+    function readParams(useDefaults = false) {
         const params = {};
         def.fields.forEach(f => {
-            const raw = form[f.id].value;
-            if (raw === '' || raw === null) params[f.id] = DEFAULT_SIZES[shapeKey][f.id];
-            else {
-                const v = parseFloat(raw);
-                params[f.id] = isFinite(v) ? v : DEFAULT_SIZES[shapeKey][f.id];
+            const input = form.querySelector(`#${f.id}`);
+            if (input) {
+                if (useDefaults || !input.value.trim()) {
+                    params[f.id] = DEFAULT_SIZES[shapeKey][f.id] || 1.0;
+                } else {
+                    const val = parseFloat(input.value);
+                    params[f.id] = isFinite(val) ? val : DEFAULT_SIZES[shapeKey][f.id] || 1.0;
+                }
             }
         });
         return params;
     }
 
-    // debounce simple
-    function debounce(fn, wait=80){
-        let t;
-        return function(...args){
-            clearTimeout(t);
-            t = setTimeout(()=>fn.apply(this,args), wait);
+    // Debounce para live update
+    function debounce(fn, wait=150) {
+        let timeout;
+        return function(...args) {
+            clearTimeout(timeout);
+            timeout = setTimeout(() => fn.apply(this, args), wait);
         };
     }
 
-    // live update: actualiza 3D al escribir
+    // Live update de figura 3D
     const liveUpdate = debounce(() => {
-        const params = readParamsOrDefaults();
-        for (const k in params) if (params[k] < 0) return;
+        const params = readParams(true);
+        for (const k in params) {
+            if (params[k] <= 0) return;
+        }
         update3DFigure(shapeKey, params);
-    }, 60);
-
-    def.fields.forEach(f => {
-        const inp = form[f.id];
-        inp.addEventListener('input', liveUpdate);
-        inp.addEventListener('change', liveUpdate);
     });
 
-    // submit -> calcula y muestra resultado, guarda historial
+    // Agregar eventos a inputs
+    def.fields.forEach(f => {
+        const inp = form.querySelector(`#${f.id}`);
+        if (inp) {
+            inp.addEventListener('input', liveUpdate);
+            inp.addEventListener('change', liveUpdate);
+        }
+    });
+
+    // Evento submit
     form.addEventListener('submit', (ev) => {
         ev.preventDefault();
+
         const data = {};
+        let hasError = false;
+
+        // Validar y obtener datos
         for (const f of def.fields) {
-            const val = parseFloat(form[f.id].value);
-            if (!isFinite(val) || val < 0) {
-                showResult({error: `El valor ${f.id} no es válido. Ingresa número >= 0.`});
-                return;
+            const inp = form.querySelector(`#${f.id}`);
+            if (inp) {
+                const val = parseFloat(inp.value);
+                if (!isFinite(val) || val <= 0) {
+                    showResult({error: `"${f.label}" debe ser un número mayor a 0`});
+                    inp.focus();
+                    hasError = true;
+                    break;
+                }
+                data[f.id] = val;
             }
-            data[f.id] = val;
         }
 
+        if (hasError) return;
+
         try {
+            // Calcular volumen
             const {V, steps} = def.compute(data);
-            const Vround = round(V,6);
-            // masa opcional
-            const density = parseFloat(form.density.value);
+            const Vround = round(V, 6);
+
+            // Calcular masa si está habilitado
+            const densityInput = form.querySelector('#density');
+            const density = densityInput ? parseFloat(densityInput.value) : NaN;
             let massText = '';
-            if (calcMassCheckbox && calcMassCheckbox.checked && isFinite(density)) {
-                if (density < 0) { showResult({error: 'Densidad no válida (negativa).'}); return; }
+
+            if (calcMassCheckbox && calcMassCheckbox.checked && isFinite(density) && density > 0) {
                 const mass = V * density;
-                massText = `<p><strong>Masa:</strong> ${round(mass,6)} kg (densidad ${density} kg/m³)</p>`;
+                massText = `<p><strong>Masa:</strong> ${round(mass, 6)} kg (densidad ${density} kg/m³)</p>`;
+            } else if (calcMassCheckbox && calcMassCheckbox.checked && (isNaN(density) || density <= 0)) {
+                showResult({error: 'Ingresa una densidad válida (> 0) para calcular masa'});
+                return;
             }
-            // guardar historial
+
+            // Guardar en historial
             const hist = loadHistory();
-            hist.push({shape:def.title, V: Vround, t: Date.now(), inputs: data});
+            hist.push({
+                shape: def.title,
+                V: Vround,
+                t: Date.now(),
+                inputs: data,
+                density: isFinite(density) && density > 0 ? density : null
+            });
             saveHistory(hist);
             renderHistory();
-            showResult({ok:true, title:def.title, V: Vround, steps, massText});
-            // actualizar 3D
+
+            // Mostrar resultados
+            showResult({
+                ok: true,
+                title: def.title,
+                V: Vround,
+                steps,
+                massText
+            });
+
+            // Actualizar visualización 3D
             update3DFigure(shapeKey, data);
+
         } catch (e) {
-            showResult({error:'Error en el cálculo.'});
+            console.error('Error en cálculo:', e);
+            showResult({error: 'Error en el cálculo. Verifica los valores.'});
         }
     });
 
+    // Limpiar contenedor y agregar formulario
     container.innerHTML = '';
     container.appendChild(form);
 
-    // inicializa 3D con defaults
+    // Inicializar figura 3D
+    if (!is3DInitialized) {
+        init3D();
+        is3DInitialized = true;
+    }
     update3DFigure(shapeKey, DEFAULT_SIZES[shapeKey]);
 }
 
 // ---------- mostrar resultado ----------
 function showResult({error, ok, title, V, steps, massText}){
     if (error) {
-        resultBox.innerHTML = `<p style="color:#ff8a8a"><strong>Error:</strong> ${error}</p>`;
+        resultBox.innerHTML = `<div class="error"><strong>Error:</strong> ${error}</div>`;
         return;
     }
-    resultBox.innerHTML = `
-    <p><strong>${title}</strong></p>
-    <div class="formula"><code>${steps}</code></div>
-    <p><strong>Resultado:</strong> ${V} m³</p>
-    ${massText || ''}
-  `;
+    if (ok) {
+        resultBox.innerHTML = `
+            <div class="result-content">
+                <h3>${title}</h3>
+                <div class="formula"><code>${steps}</code></div>
+                <p class="result-value"><strong>Volumen:</strong> ${V} m³</p>
+                ${massText || ''}
+            </div>
+        `;
+    }
 }
 
 // ---------- activar botones del menú ----------
-cards.forEach(c => {
-    c.addEventListener('click', () => {
-        const shape = c.dataset.shape;
-        cards.forEach(x => x.setAttribute('aria-pressed', 'false'));
-        c.setAttribute('aria-pressed', 'true');
-        showForm(shape);
-    });
-});
+// Moveremos la asignación de event listeners al final, después de definir showForm, y dentro del DOMContentLoaded
 
-// render historial al inicio
-renderHistory();
+// ---------- Three.js ----------
+function init3D() {
+    if (!viewerEl) return;
 
-// ---------- Three.js: escena, cámara, renderizador ----------
-let scene, camera, renderer, mesh;
-function init3D(){
-    if (!renderer) {
-        renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-        renderer.setPixelRatio(window.devicePixelRatio ? window.devicePixelRatio : 1);
+    try {
+        // Crear renderer
+        renderer = new THREE.WebGLRenderer({
+            antialias: true,
+            alpha: true
+        });
+        renderer.setPixelRatio(window.devicePixelRatio || 1);
+        renderer.setSize(viewerEl.clientWidth, viewerEl.clientHeight);
         viewerEl.appendChild(renderer.domElement);
 
+        // Crear escena
         scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x071021);
+        scene.background = new THREE.Color(0x0a192f);
 
-        camera = new THREE.PerspectiveCamera(45, viewerEl.clientWidth / viewerEl.clientHeight, 0.1, 100);
-        camera.position.set(2.5, 2.0, 3.5);
+        // Crear cámara
+        camera = new THREE.PerspectiveCamera(
+            45,
+            viewerEl.clientWidth / viewerEl.clientHeight,
+            0.1,
+            10000
+        );
+        camera.position.set(5, 5, 10);
 
-        const amb = new THREE.AmbientLight(0xffffff, 0.35);
-        scene.add(amb);
-        const dir = new THREE.DirectionalLight(0xffffff, 0.8);
-        dir.position.set(5, 10, 7);
-        scene.add(dir);
+        // Luces
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        scene.add(ambientLight);
 
-        // grid + axis helpers para "gráfica"
-        const grid = new THREE.GridHelper(10, 20, 0x333333, 0x222222);
-        grid.rotation.x = Math.PI/2;
-        grid.position.y = -0.001; // justo debajo
-        scene.add(grid);
+        const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        directionalLight.position.set(10, 20, 15);
+        scene.add(directionalLight);
 
-        const axes = new THREE.AxesHelper(1.5);
-        scene.add(axes);
+        // Grid helper
+        const gridSize = 10;
+        const gridDivisions = 10;
+        const gridHelper = new THREE.GridHelper(gridSize, gridDivisions, 0x444444, 0x222222);
+        gridHelper.position.y = -0.01;
+        scene.add(gridHelper);
 
-        animate3D();
+        // Ejes helper (opcional, ayuda a orientación)
+        const axesHelper = new THREE.AxesHelper(3);
+        scene.add(axesHelper);
+
+        // Animación
+        function animate() {
+            requestAnimationFrame(animate);
+            if (mesh) {
+                mesh.rotation.y += 0.005;
+            }
+            if (renderer && scene && camera) {
+                renderer.render(scene, camera);
+            }
+        }
+        animate();
+
+        // Manejar resize
         window.addEventListener('resize', onWindowResize);
-        onWindowResize();
-    } else {
-        onWindowResize();
+
+    } catch (error) {
+        console.error('Error inicializando Three.js:', error);
+        viewerEl.innerHTML = '<p style="color:#ff6b6b; padding: 20px;">Error inicializando visualizador 3D</p>';
     }
 }
 
-function onWindowResize(){
-    if (!renderer || !camera) return;
-    const w = viewerEl.clientWidth;
-    const h = viewerEl.clientHeight;
-    renderer.setSize(w, h);
-    camera.aspect = w/h;
+function onWindowResize() {
+    if (!camera || !renderer || !viewerEl) return;
+
+    const width = viewerEl.clientWidth;
+    const height = viewerEl.clientHeight;
+
+    camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    renderer.setSize(width, height);
 }
 
-function animate3D(){
-    requestAnimationFrame(animate3D);
-    if (mesh) {
-        mesh.rotation.y += 0.007;
-        mesh.rotation.x += 0.003;
-    }
-    if (renderer && scene && camera) renderer.render(scene, camera);
-}
-
-// limpiar mesh anterior
-function clearMesh(){
+function clearMesh() {
     if (mesh) {
         scene.remove(mesh);
         if (mesh.geometry) mesh.geometry.dispose();
@@ -327,123 +428,123 @@ function clearMesh(){
     }
 }
 
-// función auxiliar: crear un paraboloide elíptico (BufferGeometry)
-function createParaboloidGeometry(a, b, h, radialSegments=64, tubularSegments=32) {
-    // parametrización en (u,theta) con u in [0,1] (radial) y theta in [0,2π)
-    const vertices = [];
-    const normals = [];
-    const uCount = radialSegments + 1;
-    const vCount = tubularSegments + 1;
-
-    for (let i = 0; i < uCount; i++) {
-        const u = i / (uCount - 1); // 0..1
-        const radiusFactor = u; // escala radial
-        for (let j = 0; j < vCount; j++) {
-            const v = (j / (vCount - 1)) * Math.PI * 2;
-            const x = radiusFactor * a * Math.cos(v);
-            const y = radiusFactor * b * Math.sin(v);
-            // forma z = h * (1 - (x^2/a^2 + y^2/b^2))  -> en u=r/a, z = h*(1 - u^2)
-            const z = h * (1 - radiusFactor * radiusFactor);
-            vertices.push(x, z - h/2, y); // centrar en Y en -h/2..+h/2 para mejor encuadre
-            normals.push(0,1,0); // placeholder, threejs calculará si es necesario
-        }
+function update3DFigure(shapeKey, params = {}) {
+    if (!scene || !camera) {
+        init3D();
     }
 
-    const indices = [];
-    for (let i = 0; i < uCount - 1; i++) {
-        for (let j = 0; j < vCount - 1; j++) {
-            const aIdx = i * vCount + j;
-            const bIdx = (i + 1) * vCount + j;
-            const cIdx = (i + 1) * vCount + (j + 1);
-            const dIdx = i * vCount + (j + 1);
-            indices.push(aIdx, bIdx, dIdx);
-            indices.push(bIdx, cIdx, dIdx);
-        }
-    }
-
-    const geo = new THREE.BufferGeometry();
-    geo.setIndex(indices);
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-    // recompute normals
-    geo.computeVertexNormals();
-    return geo;
-}
-
-// crear/actualizar geometría según figura y parámetros
-function update3DFigure(shapeKey, params={}){
-    init3D();
     clearMesh();
 
-    // colores: usa azul para material por defecto (puedes cambiar)
-    const mat = new THREE.MeshPhongMaterial({ color: 0x005a9c, shininess:60, side: THREE.DoubleSide, transparent:true, opacity:0.95 });
+    // Crear material
+    const material = new THREE.MeshPhongMaterial({
+        color: 0x2196f3,
+        shininess: 100,
+        transparent: true,
+        opacity: 0.85,
+        side: THREE.DoubleSide
+    });
 
-    // clamp mínimo para evitar geometrías degeneradas (0 -> problemas).
-    const minDim = 0.0001; // muy pequeño visual
-    let geom;
-    switch(shapeKey){
+    let geometry;
+    const minDim = 0.001;
+
+    // Crear geometría según figura
+    switch(shapeKey) {
+        case 'cubo': {
+            const a = Math.max(params.a || DEFAULT_SIZES.cubo.a, minDim);
+            geometry = new THREE.BoxGeometry(a, a, a);
+            break;
+        }
         case 'cilindro': {
-            const r = Math.max((params.r ?? DEFAULT_SIZES.cilindro.r), minDim);
-            const h = Math.max((params.h ?? DEFAULT_SIZES.cilindro.h), minDim);
-            geom = new THREE.CylinderGeometry(r, r, h, 64, 1, false);
+            const r = Math.max(params.r || DEFAULT_SIZES.cilindro.r, minDim);
+            const h = Math.max(params.h || DEFAULT_SIZES.cilindro.h, minDim);
+            geometry = new THREE.CylinderGeometry(r, r, h, 32);
             break;
         }
-        case 'elipsoide': {
-            // construir esfera y escalar en ejes
-            const a = Math.max((params.a ?? DEFAULT_SIZES.elipsoide.a), minDim);
-            const b = Math.max((params.b ?? DEFAULT_SIZES.elipsoide.b), minDim);
-            const c = Math.max((params.c ?? DEFAULT_SIZES.elipsoide.c), minDim);
-            const sphere = new THREE.SphereGeometry(1, 64, 48);
-            // transformar con Matrix4 scale
-            sphere.scale(a, c, b); // notar: uso Y como c (altura) para alinear ejes
-            geom = sphere;
+        case 'esfera': {
+            const r = Math.max(params.r || DEFAULT_SIZES.esfera.r, minDim);
+            geometry = new THREE.SphereGeometry(r, 32, 32);
             break;
         }
-        case 'cono_eliptico': {
-            // hacemos un cilindro con top radius 0 y bottom radius 1 y escalamos x/z
-            const a = Math.max((params.a ?? DEFAULT_SIZES.cono_eliptico.a), minDim);
-            const b = Math.max((params.b ?? DEFAULT_SIZES.cono_eliptico.b), minDim);
-            const h = Math.max((params.h ?? DEFAULT_SIZES.cono_eliptico.h), minDim);
-            const base = new THREE.CylinderGeometry(1, 0, h, 64, 1, false);
-            // escalar en X y Z para convertir la base circular en elíptica
-            base.scale(a, 1, b);
-            // centrar en Y
-            geom = base;
+        case 'cono': {
+            const r = Math.max(params.r || DEFAULT_SIZES.cono.r, minDim);
+            const h = Math.max(params.h || DEFAULT_SIZES.cono.h, minDim);
+            geometry = new THREE.ConeGeometry(r, h, 32);
             break;
         }
-        case 'paraboloide': {
-            const a = Math.max((params.a ?? DEFAULT_SIZES.paraboloide.a), minDim);
-            const b = Math.max((params.b ?? DEFAULT_SIZES.paraboloide.b), minDim);
-            const h = Math.max((params.h ?? DEFAULT_SIZES.paraboloide.h), minDim);
-            geom = createParaboloidGeometry(a, b, h, 48, 48);
-            break;
-        }
-        case 'torus': {
-            const R = Math.max((params.R ?? DEFAULT_SIZES.torus.R), minDim);
-            const r = Math.max((params.r ?? DEFAULT_SIZES.torus.r), minDim);
-            geom = new THREE.TorusGeometry(R, r, 48, 120);
+        case 'prisma': {
+            const a = Math.max(params.a || DEFAULT_SIZES.prisma.a, minDim);
+            const b = Math.max(params.b || DEFAULT_SIZES.prisma.b, minDim);
+            const h = Math.max(params.h || DEFAULT_SIZES.prisma.h, minDim);
+            geometry = new THREE.BoxGeometry(a, h, b);
             break;
         }
         default:
-            geom = new THREE.BoxGeometry(1,1,1);
+            geometry = new THREE.BoxGeometry(1, 1, 1);
     }
 
-    mesh = new THREE.Mesh(geom, mat);
-    // centrar ligeramente
-    mesh.position.set(0,0,0);
+    mesh = new THREE.Mesh(geometry, material);
     scene.add(mesh);
 
-    // ajustar cámara para que la figura quede bien encuadrada
-    const bbox = new THREE.Box3().setFromObject(mesh);
-    const size = bbox.getSize(new THREE.Vector3()).length();
-    const center = bbox.getCenter(new THREE.Vector3());
-    const distance = Math.max(size * 1.5, 2.0);
-    camera.position.set(center.x + distance, center.y + distance*0.6, center.z + distance);
+    // Ajustar cámara para que la figura se vea completa
+    const boundingBox = new THREE.Box3().setFromObject(mesh);
+    const center = boundingBox.getCenter(new THREE.Vector3());
+    const size = boundingBox.getSize(new THREE.Vector3());
+
+    // Calcular distancia de cámara basada en el tamaño de la figura
+    const maxDim = Math.max(size.x, size.y, size.z);
+    const fov = camera.fov * (Math.PI / 180);
+    const distance = Math.abs(maxDim / Math.tan(fov / 2)) * 1.5;
+
+    // Limitar distancia para valores muy grandes
+    const safeDistance = Math.min(Math.max(distance, 5), 100);
+
+    camera.position.set(center.x + safeDistance, center.y + safeDistance * 0.5, center.z + safeDistance);
     camera.lookAt(center);
+
+    // Ajustar near/far para evitar clipping
+    camera.near = Math.max(0.1, maxDim * 0.01);
+    camera.far = Math.max(1000, maxDim * 10);
+    camera.updateProjectionMatrix();
 }
 
-// inicialización: arrancar 3D y seleccionar primer card si existe
-(function init(){
-    init3D();
-    const first = document.querySelector('.card[data-shape="cilindro"]');
-    if (first) first.click();
-})();
+// ---------- inicialización ----------
+document.addEventListener('DOMContentLoaded', () => {
+    console.log('DOM cargado, inicializando...');
+
+    // Inicializar historial
+    renderHistory();
+
+    // Agregar event listeners a las tarjetas
+    console.log('Número de tarjetas:', cards.length);
+    cards.forEach(card => {
+        console.log('Tarjeta encontrada:', card.dataset.shape);
+        card.addEventListener('click', (e) => {
+            e.preventDefault();
+            const shape = card.dataset.shape;
+            console.log('Card clicked:', shape);
+            if (shape && formulas[shape]) {
+                showForm(shape);
+            } else {
+                console.error('Forma no encontrada en formulas:', shape);
+            }
+        });
+    });
+
+    // Seleccionar primera figura por defecto
+    const firstCard = cards[0];
+    if (firstCard) {
+        const firstShape = firstCard.dataset.shape;
+        console.log('Primera forma:', firstShape);
+        showForm(firstShape);
+    } else {
+        console.error('No se encontraron tarjetas');
+    }
+
+    // Inicializar 3D después de un breve delay para asegurar que el DOM esté listo
+    setTimeout(() => {
+        if (!is3DInitialized) {
+            init3D();
+            is3DInitialized = true;
+        }
+    }, 100);
+});

@@ -1,85 +1,824 @@
-<!doctype html>
-<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<!DOCTYPE html>
+<html lang="es">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Calculadora de Volúmenes 3D</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
 
-    <!-- CSS -->
-    <link rel="stylesheet" href="/static/css/style.css" th:href="@{/css/style.css}">
+        body {
+            font-family: Arial, sans-serif;
+            background: linear-gradient(135deg, #0a192f, #1a365d);
+            color: white;
+            min-height: 100vh;
+            padding: 20px;
+        }
 
-    <!-- Three.js -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 250px 1fr 350px;
+            gap: 20px;
+        }
+
+        /* Menú lateral */
+        .menu {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 20px;
+        }
+
+        .shape-btn {
+            background: rgba(255, 255, 255, 0.1);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+            padding: 15px;
+            color: white;
+            cursor: pointer;
+            text-align: left;
+            transition: all 0.3s;
+            margin-bottom: 10px;
+            width: 100%;
+        }
+
+        .shape-btn:hover {
+            background: rgba(255, 255, 255, 0.15);
+            transform: translateY(-2px);
+        }
+
+        .shape-btn.active {
+            background: rgba(33, 150, 243, 0.3);
+            border-color: #2196f3;
+            box-shadow: 0 0 15px rgba(33, 150, 243, 0.5);
+        }
+
+        .shape-btn h3 {
+            margin-bottom: 5px;
+            color: #4fc3f7;
+        }
+
+        .shape-btn p {
+            font-size: 14px;
+            color: #aaa;
+        }
+
+        /* Panel central */
+        .calculator {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 25px;
+        }
+
+        #shape-title {
+            color: #4fc3f7;
+            margin-bottom: 25px;
+            font-size: 28px;
+            border-bottom: 2px solid rgba(79, 195, 247, 0.3);
+            padding-bottom: 10px;
+        }
+
+        .form-container {
+            margin-bottom: 25px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            color: #ccc;
+            font-weight: bold;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 12px 15px;
+            background: rgba(255, 255, 255, 0.08);
+            border: 2px solid rgba(255, 255, 255, 0.2);
+            border-radius: 8px;
+            color: white;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+
+        .input-group input:focus {
+            outline: none;
+            border-color: #2196f3;
+            box-shadow: 0 0 10px rgba(33, 150, 243, 0.3);
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .calculate-btn {
+            width: 100%;
+            padding: 15px;
+            background: linear-gradient(135deg, #2196f3, #1976d2);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            font-size: 18px;
+            cursor: pointer;
+            margin-top: 15px;
+            transition: all 0.3s;
+            font-weight: bold;
+        }
+
+        .calculate-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 20px rgba(33, 150, 243, 0.4);
+        }
+
+        /* Resultados */
+        .result-box {
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 25px;
+            border-left: 4px solid #2196f3;
+        }
+
+        .result-box h3 {
+            color: #4fc3f7;
+            margin-bottom: 15px;
+            font-size: 22px;
+        }
+
+        .formula {
+            background: rgba(0, 0, 0, 0.4);
+            padding: 15px;
+            border-radius: 8px;
+            font-family: 'Courier New', monospace;
+            margin: 15px 0;
+            color: #4fc3f7;
+            font-size: 16px;
+            border: 1px solid rgba(79, 195, 247, 0.2);
+        }
+
+        .volume-result {
+            font-size: 20px;
+            color: #4caf50;
+            margin: 15px 0;
+            font-weight: bold;
+        }
+
+        /* Opciones */
+        .options {
+            margin: 25px 0;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+        }
+
+        .checkbox {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 15px;
+            cursor: pointer;
+        }
+
+        .checkbox input {
+            width: 20px;
+            height: 20px;
+            cursor: pointer;
+        }
+
+        /* Historial */
+        .history {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 25px;
+            height: fit-content;
+        }
+
+        .history h3 {
+            color: #4fc3f7;
+            margin-bottom: 20px;
+            font-size: 22px;
+        }
+
+        #history-list {
+            list-style: none;
+            max-height: 400px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+        }
+
+        #history-list li {
+            background: rgba(255, 255, 255, 0.08);
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            font-size: 14px;
+            border-left: 3px solid #4fc3f7;
+            transition: all 0.3s;
+        }
+
+        #history-list li:hover {
+            background: rgba(255, 255, 255, 0.12);
+            transform: translateX(5px);
+        }
+
+        .clear-btn {
+            width: 100%;
+            padding: 12px;
+            background: linear-gradient(135deg, #666, #444);
+            color: white;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            font-size: 16px;
+        }
+
+        .clear-btn:hover {
+            background: linear-gradient(135deg, #777, #555);
+            transform: translateY(-2px);
+        }
+
+        /* Viewer 3D */
+        .viewer-section {
+            grid-column: 1 / -1;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 15px;
+            overflow: hidden;
+            margin-top: 20px;
+            height: 500px;
+            position: relative;
+        }
+
+        #viewer {
+            width: 100%;
+            height: 100%;
+            display: block;
+        }
+
+        .viewer-hint {
+            text-align: center;
+            padding: 15px;
+            color: #888;
+            font-style: italic;
+            background: rgba(0, 0, 0, 0.5);
+            border-top: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        /* Responsive */
+        @media (max-width: 1024px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+
+            .viewer-section {
+                height: 400px;
+            }
+
+            .menu, .calculator, .history {
+                width: 100%;
+            }
+        }
+    </style>
 </head>
 <body>
-
-<header class="topbar">
-    <h1>Calculadora de Volúmenes 3D</h1>
-</header>
-
-<main class="container">
-
-    <!-- Menú -->
-    <aside class="menu-3d">
-        <button class="card" data-shape="cubo">
+<div class="container">
+    <!-- Menú de figuras -->
+    <div class="menu">
+        <button class="shape-btn active" data-shape="cubo">
             <h3>Cubo</h3>
             <p>V = a³</p>
         </button>
-
-        <button class="card" data-shape="esfera">
+        <button class="shape-btn" data-shape="esfera">
             <h3>Esfera</h3>
             <p>V = (4/3)πr³</p>
         </button>
-
-        <button class="card" data-shape="cilindro">
+        <button class="shape-btn" data-shape="cilindro">
             <h3>Cilindro</h3>
             <p>V = πr²h</p>
         </button>
-
-        <button class="card" data-shape="cono">
+        <button class="shape-btn" data-shape="cono">
             <h3>Cono</h3>
             <p>V = (1/3)πr²h</p>
         </button>
-
-        <button class="card" data-shape="prisma">
+        <button class="shape-btn" data-shape="prisma">
             <h3>Prisma</h3>
             <p>V = a b h</p>
         </button>
-    </aside>
+    </div>
 
     <!-- Calculadora -->
-    <section class="calculator">
-        <h2 id="shape-title">Selecciona una figura</h2>
-
-        <div id="shape-form" class="shape-form">
-            <p class="hint">Elige una figura para comenzar.</p>
+    <div class="calculator">
+        <h2 id="shape-title">Cubo</h2>
+        <div id="shape-form" class="form-container">
+            <div class="input-group">
+                <label for="dimension1">Arista (a) [m]</label>
+                <input type="number" id="dimension1" value="1.0" step="0.1" min="0.1">
+            </div>
         </div>
 
-        <div class="extras">
-            <label><input type="checkbox" id="calc-mass"> Calcular masa (kg/m³)</label>
-
-            <h3>Historial</h3>
-            <ul id="history-list"></ul>
-            <button id="clear-history" class="btn small">Limpiar</button>
+        <div class="options">
+            <div class="checkbox">
+                <input type="checkbox" id="calc-mass">
+                <label for="calc-mass">Calcular masa (kg/m³)</label>
+            </div>
+            <div class="input-group" id="density-group" style="display: none;">
+                <label for="density">Densidad (kg/m³)</label>
+                <input type="number" id="density" placeholder="7850 para acero" step="0.1" min="0">
+            </div>
         </div>
 
-        <div id="result" class="result"></div>
-    </section>
+        <button class="calculate-btn" id="calculate-btn">Calcular Volumen</button>
 
-    <!-- Vista 3D -->
-    <section class="viewer-section">
-        <div id="viewer" class="viewer"></div>
+        <div id="result" class="result-box">
+            <!-- Los resultados aparecerán aquí -->
+        </div>
+    </div>
+
+    <!-- Historial -->
+    <div class="history">
+        <h3>Historial de Cálculos</h3>
+        <ul id="history-list">
+            <li>Sin cálculos aún.</li>
+        </ul>
+        <button class="clear-btn" id="clear-history">Limpiar Historial</button>
+    </div>
+
+    <!-- Viewer 3D -->
+    <div class="viewer-section">
+        <div id="viewer"></div>
         <p class="viewer-hint">La figura se actualiza en tiempo real.</p>
-    </section>
+    </div>
+</div>
 
-</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+    // Configuración inicial
+    let currentShape = 'cubo';
+    let scene = null, camera = null, renderer = null, mesh = null;
+    let isThreeInitialized = false;
 
-<footer class="footer">
-    <small>Proyecto UTEZ — Calculadora 3D</small>
-</footer>
+    // Definición de figuras (igual que antes)
+    const shapes = {
+        cubo: {
+            title: 'Cubo',
+            formula: 'V = a³',
+            dimensions: [
+                { id: 'dimension1', label: 'Arista (a) [m]', value: 1.0 }
+            ],
+            calculate: (a) => Math.pow(a, 3),
+            steps: (a, V) => `V = a³ = ${a}³ = ${V.toFixed(6)} m³`
+        },
+        esfera: {
+            title: 'Esfera',
+            formula: 'V = (4/3)πr³',
+            dimensions: [
+                { id: 'dimension1', label: 'Radio (r) [m]', value: 1.0 }
+            ],
+            calculate: (r) => (4/3) * Math.PI * Math.pow(r, 3),
+            steps: (r, V) => `V = (4/3)πr³ = (4/3)π(${r})³ = ${V.toFixed(6)} m³`
+        },
+        cilindro: {
+            title: 'Cilindro',
+            formula: 'V = πr²h',
+            dimensions: [
+                { id: 'dimension1', label: 'Radio (r) [m]', value: 0.8 },
+                { id: 'dimension2', label: 'Altura (h) [m]', value: 1.5 }
+            ],
+            calculate: (r, h) => Math.PI * Math.pow(r, 2) * h,
+            steps: (r, h, V) => `V = πr²h = π(${r})²(${h}) = ${V.toFixed(6)} m³`
+        },
+        cono: {
+            title: 'Cono',
+            formula: 'V = (1/3)πr²h',
+            dimensions: [
+                { id: 'dimension1', label: 'Radio base (r) [m]', value: 0.8 },
+                { id: 'dimension2', label: 'Altura (h) [m]', value: 1.5 }
+            ],
+            calculate: (r, h) => (1/3) * Math.PI * Math.pow(r, 2) * h,
+            steps: (r, h, V) => `V = (1/3)πr²h = (1/3)π(${r})²(${h}) = ${V.toFixed(6)} m³`
+        },
+        prisma: {
+            title: 'Prisma rectangular',
+            formula: 'V = a b h',
+            dimensions: [
+                { id: 'dimension1', label: 'Largo (a) [m]', value: 1.2 },
+                { id: 'dimension2', label: 'Ancho (b) [m]', value: 0.8 },
+                { id: 'dimension3', label: 'Altura (h) [m]', value: 1.0 }
+            ],
+            calculate: (a, b, h) => a * b * h,
+            steps: (a, b, h, V) => `V = a·b·h = ${a}·${b}·${h} = ${V.toFixed(6)} m³`
+        }
+    };
 
-<!-- JS -->
-<script src="/js/app.js"></script>
+    // Función de animación global
+    function animate() {
+        requestAnimationFrame(animate);
+        if (mesh) {
+            mesh.rotation.y += 0.005;
+            mesh.rotation.x += 0.002;
+        }
+        if (renderer && scene && camera) {
+            renderer.render(scene, camera);
+        }
+    }
 
+    // Inicializar Three.js
+    function initThreeJS() {
+        const viewer = document.getElementById('viewer');
+
+        if (!viewer) {
+            console.error('No se encontró el elemento #viewer');
+            return;
+        }
+
+        try {
+            // Crear escena
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0a192f);
+
+            // Crear cámara
+            const width = viewer.clientWidth;
+            const height = viewer.clientHeight;
+            camera = new THREE.PerspectiveCamera(45, width / height, 0.1, 1000);
+            camera.position.set(5, 5, 10);
+            camera.lookAt(0, 0, 0);
+
+            // Crear renderer
+            renderer = new THREE.WebGLRenderer({
+                antialias: true,
+                alpha: true
+            });
+            renderer.setSize(width, height);
+            renderer.setPixelRatio(window.devicePixelRatio);
+            viewer.appendChild(renderer.domElement);
+
+            // Añadir luces
+            const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambientLight);
+
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(10, 20, 15);
+            scene.add(directionalLight);
+
+            // Añadir grid
+            const gridHelper = new THREE.GridHelper(10, 10, 0x444444, 0x222222);
+            gridHelper.position.y = -0.1;
+            scene.add(gridHelper);
+
+            // Añadir ejes de referencia
+            const axesHelper = new THREE.AxesHelper(3);
+            scene.add(axesHelper);
+
+            // Iniciar animación
+            animate();
+
+            // Manejar redimensionamiento
+            window.addEventListener('resize', onWindowResize);
+
+            isThreeInitialized = true;
+            console.log('Three.js inicializado correctamente');
+
+        } catch (error) {
+            console.error('Error inicializando Three.js:', error);
+            viewer.innerHTML = '<div style="color:#ff4444; padding: 20px; text-align: center;">Error cargando el visualizador 3D</div>';
+        }
+    }
+
+    function onWindowResize() {
+        if (!camera || !renderer) return;
+
+        const viewer = document.getElementById('viewer');
+        const width = viewer.clientWidth;
+        const height = viewer.clientHeight;
+
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+        renderer.setSize(width, height);
+    }
+
+    // Cambiar figura
+    function changeShape(shapeKey) {
+        currentShape = shapeKey;
+        const shape = shapes[shapeKey];
+
+        if (!shape) return;
+
+        // Actualizar título
+        document.getElementById('shape-title').textContent = shape.title;
+
+        // Actualizar botones
+        document.querySelectorAll('.shape-btn').forEach(btn => {
+            btn.classList.remove('active');
+            if (btn.dataset.shape === shapeKey) {
+                btn.classList.add('active');
+            }
+        });
+
+        // Actualizar formulario
+        const formContainer = document.getElementById('shape-form');
+        formContainer.innerHTML = '';
+
+        shape.dimensions.forEach((dim, index) => {
+            const div = document.createElement('div');
+            div.className = 'input-group';
+            div.innerHTML = `
+                <label for="${dim.id}">${dim.label}</label>
+                <input type="number" id="${dim.id}" value="${dim.value}" step="0.1" min="0.1">
+            `;
+            formContainer.appendChild(div);
+
+            // Añadir evento para live update
+            const input = document.getElementById(dim.id);
+            if (input) {
+                input.addEventListener('input', updateLiveFigure);
+            }
+        });
+
+        // Actualizar figura 3D
+        update3DFigure(shape.dimensions.map(d => d.value));
+
+        // Limpiar resultados anteriores
+        document.getElementById('result').innerHTML = '';
+    }
+
+    // Obtener valores de entrada
+    function getInputValues() {
+        const shape = shapes[currentShape];
+        return shape.dimensions.map(dim => {
+            const input = document.getElementById(dim.id);
+            const value = parseFloat(input.value);
+            return isNaN(value) ? dim.value : value;
+        });
+    }
+
+    // Actualizar figura 3D en tiempo real
+    function updateLiveFigure() {
+        const values = getInputValues();
+        update3DFigure(values);
+    }
+
+    // Actualizar figura 3D
+    function update3DFigure(values) {
+        if (!isThreeInitialized) {
+            initThreeJS();
+            if (!isThreeInitialized) return;
+        }
+
+        // Eliminar mesh anterior si existe
+        if (mesh) {
+            scene.remove(mesh);
+            if (mesh.geometry) mesh.geometry.dispose();
+            if (mesh.material) mesh.material.dispose();
+            mesh = null;
+        }
+
+        // Validar valores mínimos
+        const validatedValues = values.map(val => Math.max(val, 0.1));
+
+        let geometry;
+
+        switch(currentShape) {
+            case 'cubo':
+                const size = validatedValues[0];
+                geometry = new THREE.BoxGeometry(size, size, size);
+                break;
+            case 'esfera':
+                const radius = validatedValues[0];
+                geometry = new THREE.SphereGeometry(radius, 32, 32);
+                break;
+            case 'cilindro':
+                const r = validatedValues[0];
+                const h = validatedValues[1];
+                geometry = new THREE.CylinderGeometry(r, r, h, 32);
+                break;
+            case 'cono':
+                const radiusCone = validatedValues[0];
+                const heightCone = validatedValues[1];
+                geometry = new THREE.ConeGeometry(radiusCone, heightCone, 32);
+                break;
+            case 'prisma':
+                const a = validatedValues[0];
+                const b = validatedValues[1];
+                const hPrism = validatedValues[2];
+                geometry = new THREE.BoxGeometry(a, hPrism, b);
+                break;
+            default:
+                geometry = new THREE.BoxGeometry(1, 1, 1);
+        }
+
+        // Crear material con color azul transparente
+        const material = new THREE.MeshPhongMaterial({
+            color: 0x2196f3,
+            shininess: 100,
+            transparent: true,
+            opacity: 0.85,
+            specular: 0x444444
+        });
+
+        // Crear mesh
+        mesh = new THREE.Mesh(geometry, material);
+        scene.add(mesh);
+
+        // Ajustar cámara para que la figura sea visible
+        if (mesh) {
+            const box = new THREE.Box3().setFromObject(mesh);
+            const center = box.getCenter(new THREE.Vector3());
+            const sizeBox = box.getSize(new THREE.Vector3());
+
+            // Calcular distancia de la cámara basada en el tamaño de la figura
+            const maxDim = Math.max(sizeBox.x, sizeBox.y, sizeBox.z);
+            const fov = camera.fov * (Math.PI / 180);
+            let distance = Math.abs(maxDim / Math.tan(fov / 2)) * 1.5;
+
+            // Limitar distancia
+            distance = Math.max(5, Math.min(distance, 20));
+
+            camera.position.set(center.x + distance, center.y + distance * 0.5, center.z + distance);
+            camera.lookAt(center);
+        }
+    }
+
+    // Calcular volumen
+    function calculateVolume() {
+        const shape = shapes[currentShape];
+        const values = getInputValues();
+
+        // Validar valores
+        for (let i = 0; i < values.length; i++) {
+            if (isNaN(values[i]) || values[i] <= 0) {
+                alert(`El valor ${shape.dimensions[i].label} debe ser mayor a 0`);
+                return;
+            }
+        }
+
+        // Calcular volumen
+        const volume = shape.calculate(...values);
+        const steps = shape.steps(...values, volume);
+
+        // Mostrar resultado
+        const resultDiv = document.getElementById('result');
+        let html = `
+            <h3>Resultado del Cálculo</h3>
+            <div class="formula">${steps}</div>
+            <div class="volume-result">📏 Volumen: <strong>${volume.toFixed(6)} m³</strong></div>
+        `;
+
+        // Calcular masa si está activado
+        const calcMass = document.getElementById('calc-mass').checked;
+        const densityInput = document.getElementById('density');
+
+        if (calcMass && densityInput && densityInput.value) {
+            const density = parseFloat(densityInput.value);
+            if (!isNaN(density) && density > 0) {
+                const mass = volume * density;
+                html += `<div class="volume-result">⚖️ Masa: <strong>${mass.toFixed(6)} kg</strong> (densidad: ${density} kg/m³)</div>`;
+            } else {
+                alert('Por favor ingresa una densidad válida mayor a 0');
+                return;
+            }
+        }
+
+        resultDiv.innerHTML = html;
+
+        // Guardar en historial
+        saveToHistory(shape.title, volume);
+
+        // Actualizar figura 3D
+        update3DFigure(values);
+    }
+
+    // Guardar en historial
+    function saveToHistory(shapeName, volume) {
+        const historyList = document.getElementById('history-list');
+
+        // Crear nuevo elemento
+        const li = document.createElement('li');
+        const now = new Date();
+        const timeString = now.toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'});
+        li.innerHTML = `
+            <strong>${shapeName}</strong><br>
+            📊 Volumen: ${volume.toFixed(4)} m³<br>
+            <small>🕒 ${timeString}</small>
+        `;
+
+        // Limpiar mensaje inicial si existe
+        if (historyList.children.length === 1 &&
+            historyList.children[0].textContent.includes('Sin cálculos')) {
+            historyList.innerHTML = '';
+        }
+
+        // Añadir al principio
+        historyList.insertBefore(li, historyList.firstChild);
+
+        // Limitar a 15 entradas
+        while (historyList.children.length > 15) {
+            historyList.removeChild(historyList.lastChild);
+        }
+
+        // Guardar en localStorage
+        saveHistoryToStorage();
+    }
+
+    // Guardar historial en localStorage
+    function saveHistoryToStorage() {
+        const historyList = document.getElementById('history-list');
+        const items = [];
+
+        for (let i = 0; i < historyList.children.length; i++) {
+            items.push(historyList.children[i].outerHTML);
+        }
+
+        localStorage.setItem('volumeHistory', JSON.stringify(items));
+    }
+
+    // Cargar historial desde localStorage
+    function loadHistoryFromStorage() {
+        const historyList = document.getElementById('history-list');
+        const saved = localStorage.getItem('volumeHistory');
+
+        if (saved) {
+            try {
+                const items = JSON.parse(saved);
+                historyList.innerHTML = items.join('');
+            } catch (e) {
+                console.error('Error cargando historial:', e);
+            }
+        }
+    }
+
+    // Inicializar aplicación
+    document.addEventListener('DOMContentLoaded', function() {
+        console.log('DOM cargado, inicializando aplicación...');
+
+        // Inicializar Three.js inmediatamente
+        initThreeJS();
+
+        // Cambiar figura por defecto
+        changeShape('cubo');
+
+        // Cargar historial guardado
+        loadHistoryFromStorage();
+
+        // Eventos de botones de figura
+        document.querySelectorAll('.shape-btn').forEach(btn => {
+            btn.addEventListener('click', function() {
+                changeShape(this.dataset.shape);
+            });
+        });
+
+        // Evento del botón calcular
+        document.getElementById('calculate-btn').addEventListener('click', calculateVolume);
+
+        // Evento del checkbox de masa
+        document.getElementById('calc-mass').addEventListener('change', function() {
+            const densityGroup = document.getElementById('density-group');
+            if (densityGroup) {
+                densityGroup.style.display = this.checked ? 'block' : 'none';
+                if (this.checked) {
+                    document.getElementById('density').focus();
+                }
+            }
+        });
+
+        // Evento para limpiar historial
+        document.getElementById('clear-history').addEventListener('click', function() {
+            if (confirm('¿Estás seguro de que quieres limpiar todo el historial?')) {
+                document.getElementById('history-list').innerHTML = '<li>Sin cálculos aún.</li>';
+                localStorage.removeItem('volumeHistory');
+            }
+        });
+
+        // Permitir calcular con Enter en los inputs
+        document.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                calculateVolume();
+            }
+        });
+
+        console.log('Aplicación inicializada correctamente');
+    });
+
+    // Manejar errores de Three.js
+    window.addEventListener('error', function(e) {
+        if (e.message.includes('THREE') || e.filename.includes('three')) {
+            console.error('Error de Three.js:', e);
+            const viewer = document.getElementById('viewer');
+            if (viewer) {
+                viewer.innerHTML = `
+                    <div style="padding: 40px; text-align: center; color: #ff4444;">
+                        <h3>⚠️ Error en el visualizador 3D</h3>
+                        <p>Tu navegador no soporta WebGL o hay un problema con Three.js</p>
+                        <p>Prueba con Chrome, Firefox o Edge actualizado</p>
+                    </div>
+                `;
+            }
+        }
+    });
+</script>
 </body>
 </html>
